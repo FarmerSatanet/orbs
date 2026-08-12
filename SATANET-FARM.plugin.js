@@ -3,7 +3,7 @@
  * @version 1.1.0
  * @description Accepting and completing tasks
  * @author Satanet
- * @updateUrl https://raw.githubusercontent.com/FarmerSatanet/farm-sbro/refs/heads/main/SATANET-FARM.plugin.js
+ * @updateUrl https://raw.githubusercontent.com/FarmerSatanet/orbs/refs/heads/main/SATANET-FARM.plugin.js
  */
 
 /*
