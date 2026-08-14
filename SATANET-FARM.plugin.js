@@ -1,6 +1,6 @@
 /**
  * @name SATANET-FARM
- * @version 1.1.0
+ * @version 1.1.1
  * @description Accepting and completing tasks
  * @author Satanet
  * @updateUrl https://raw.githubusercontent.com/FarmerSatanet/orbs/refs/heads/main/SATANET-FARM.plugin.js
@@ -23,69 +23,69 @@ module.exports = class SATANET_FARM {
         this.started = true;
 
         BdApi.DOM.addStyle("SatanetFarmStyles", `
-            .tutorialContainer__1f388, .tutorialContainer__1f388 > div {
-                overflow: visible !important;
-            }
-
-            .tutorialContainer__1f388 .listItemWrapper__91816,
-            .tutorialContainer__1f388 .wrapper_cc5dd2 {
-                transform: translateX(-5px);
-                transition: transform 0.2s ease;
-            }
-
-            #satanet-quests-badge-wrapper {
-                position: absolute;
-                top: 50%;
-                transform: translateY(-50%);
-                right: 0px;
-                display: flex;
-                flex-direction: column;
-                align-items: flex-end;
-                justify-content: center;
-                gap: 3px;
-                z-index: 9999;
-                pointer-events: none;
-            }
-
-            #satanet-quests-badge, #satanet-claim-badge {
-                position: relative;
-                top: auto;
-                right: auto;
-                pointer-events: auto;
-                margin: 0;
-                font-family: var(--font-display, var(--font-primary), sans-serif);
-                font-size: 12px;
-                font-weight: 800;
-                line-height: 21px;
-                height: 21px;
-                min-width: 21px;
-                padding: 0 6px;
-                border-radius: 10px;
-                border: 2px solid var(--background-tertiary, #1e1f22);
-                box-shadow: 0 3px 8px rgba(0, 0, 0, 0.6);
-                display: flex;
+            #satanet-topbar-wrapper {
+                display: inline-flex;
                 align-items: center;
-                justify-content: center;
-                cursor: pointer;
-                transition: transform 0.2s ease, background-color 0.2s ease;
+                gap: 6px;
+                margin-left: auto;
+                margin-right: 4px;
+                -webkit-app-region: no-drag !important;
+                pointer-events: auto !important;
+                position: relative;
+                z-index: 9999;
             }
 
-            #satanet-claim-badge {
-                background: #f0b232;
-                color: #000000;
+            .satanet-topbar-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                height: 24px;
+                padding: 0 8px;
+                border-radius: 4px;
+                font-family: var(--font-primary, sans-serif);
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--interactive-normal, #b5bac1);
+                background: transparent;
+                cursor: pointer !important;
+                user-select: none;
+                -webkit-app-region: no-drag !important;
+                pointer-events: auto !important;
+                transition: color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+            }
+
+            #satanet-topbar-claim {
                 order: 1;
             }
-            #satanet-claim-badge:hover {
-                transform: scale(1.18);
-            }
 
-            #satanet-quests-badge {
-                background: #5865f2;
-                color: #ffffff;
+            #satanet-topbar-uncompleted {
                 order: 2;
             }
-            #satanet-quests-badge:hover {
-                transform: scale(1.18);
+
+            .satanet-topbar-btn:hover {
+                color: var(--interactive-active, #ffffff);
+                background: var(--background-modifier-hover, rgba(255, 255, 255, 0.08));
+            }
+
+            #satanet-topbar-uncompleted:hover,
+            .satanet-topbar-btn.pending-btn:hover {
+                color: #ffffff !important;
+                background: rgba(88, 101, 242, 0.2) !important;
+            }
+
+            .satanet-topbar-btn.pending-btn {
+                color: #7983f5;
+                background: transparent;
+            }
+
+            .satanet-topbar-btn.claimable {
+                color: var(--status-warning, #f0b232);
+                background: transparent;
+            }
+
+            .satanet-topbar-btn.claimable:hover {
+                color: #ffca43 !important;
+                background: rgba(240, 178, 50, 0.2) !important;
             }
 
             /* Claim Modal Styles */
@@ -254,11 +254,13 @@ module.exports = class SATANET_FARM {
             }
         `);
 
+        this.lastQuestData = null;
+
         // Fetch uncompleted quests immediately on plugin start and retry as Discord initializes stores
         this.refreshQuests();
-        setTimeout(() => this.refreshQuests(), 2000);
-        setTimeout(() => this.refreshQuests(), 5000);
-        setTimeout(() => this.refreshQuests(), 10000);
+        setTimeout(() => this.refreshQuests(), 1000);
+        setTimeout(() => this.refreshQuests(), 3000);
+        setTimeout(() => this.refreshQuests(), 7000);
 
         // Refresh quests count every 30 seconds
         this.questTimer = setInterval(() => {
@@ -573,96 +575,110 @@ module.exports = class SATANET_FARM {
     }
 
     updateBadgeUI(data) {
+        if (!data) return;
         if (typeof data === "number") {
             data = { uncompleted: data, claimable: 0 };
         }
         this.lastQuestData = data;
 
-        const existingWrapper = document.getElementById("satanet-quests-badge-wrapper");
-        if (existingWrapper && this._lastRenderedUncompleted === data.uncompleted && this._lastRenderedClaimable === data.claimable) {
-            return;
+        const oldWrapper = document.getElementById("satanet-quests-badge-wrapper");
+        if (oldWrapper) oldWrapper.remove();
+
+        const titleEl = document.querySelector(".title_c38106") 
+                     || document.querySelector("[class*='title_c38106']");
+
+        const trailing = document.querySelector(".trailing_c38106") 
+                      || document.querySelector("[class*='trailing_']") 
+                      || document.querySelector(".winButtons_c38106, [class*='winButtons_']")?.parentElement;
+
+        if (!titleEl && !trailing) return;
+
+        let wrapper = document.getElementById("satanet-topbar-wrapper");
+        if (!wrapper) {
+            wrapper = document.createElement("div");
+            wrapper.id = "satanet-topbar-wrapper";
         }
+
+        if (titleEl && titleEl.parentElement) {
+            if (wrapper.previousElementSibling !== titleEl) {
+                titleEl.parentElement.insertBefore(wrapper, titleEl.nextSibling);
+            }
+        } else if (trailing) {
+            if (wrapper.parentElement !== trailing) {
+                trailing.insertBefore(wrapper, trailing.firstChild);
+            }
+        }
+
         this._lastRenderedUncompleted = data.uncompleted;
         this._lastRenderedClaimable = data.claimable;
 
-        const container = document.querySelector(".tutorialContainer__1f388") 
-            || document.querySelector("[data-list-item-id='guildsnav___home']")?.closest(".listItem__650eb")
-            || document.querySelector("[data-list-item-id='guildsnav___home']");
-
-        if (!container) return;
-
-        if (getComputedStyle(container).position === "static") {
-            container.style.position = "relative";
-        }
-
-        const navigateToQuests = (e) => {
-            if (e) e.stopPropagation();
-            this.navigateToQuestsRoute();
-        };
-
-        // Container wrapper for vertical column layout
-        let wrapper = document.getElementById("satanet-quests-badge-wrapper");
-        if (!wrapper) {
-            wrapper = document.createElement("div");
-            wrapper.id = "satanet-quests-badge-wrapper";
-            container.appendChild(wrapper);
-        }
-
-        if (wrapper.parentElement !== container) {
-            container.appendChild(wrapper);
-        }
-
-        // Red badge: Uncompleted quests
-        let badge = document.getElementById("satanet-quests-badge");
-        if (!badge) {
-            badge = document.createElement("div");
-            badge.id = "satanet-quests-badge";
-            badge.onclick = navigateToQuests;
-            wrapper.appendChild(badge);
-        }
-
-        if (badge.parentElement !== wrapper) {
-            wrapper.appendChild(badge);
-        }
-
-        if (data.uncompleted > 0) {
-            badge.textContent = `⏳${data.uncompleted}`;
-            badge.title = `Невыполненных заданий: ${data.uncompleted} (Нажмите чтобы открыть задания)`;
-            badge.style.display = "flex";
-            badge.style.background = "#5865f2";
-        } else {
-            badge.textContent = "✅";
-            badge.title = "Все задания выполнены! (Нажмите чтобы открыть задания)";
-            badge.style.display = "flex";
-            badge.style.background = "#23a55a";
-        }
-
-        // Gold badge: Quests ready to claim reward ("на принятие награды")
-        let claimBadge = document.getElementById("satanet-claim-badge");
+        // Gold badge: Quests ready to claim reward (🎁)
+        let claimBtn = document.getElementById("satanet-topbar-claim");
         if (data.claimable > 0) {
             const onGiftClick = (e) => {
-                e.stopPropagation();
+                if (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
                 this.navigateToQuestsRoute();
                 setTimeout(() => {
                     this.openClaimModal();
                 }, 300);
             };
 
-            if (!claimBadge) {
-                claimBadge = document.createElement("div");
-                claimBadge.id = "satanet-claim-badge";
-                claimBadge.onclick = onGiftClick;
-                wrapper.appendChild(claimBadge);
+            if (!claimBtn) {
+                claimBtn = document.createElement("div");
+                claimBtn.id = "satanet-topbar-claim";
+                claimBtn.className = "satanet-topbar-btn claimable";
+                wrapper.appendChild(claimBtn);
             }
-            if (claimBadge.parentElement !== wrapper) {
-                wrapper.appendChild(claimBadge);
+            claimBtn.onclick = onGiftClick;
+            claimBtn.onmouseup = onGiftClick;
+            claimBtn.onmousedown = (e) => {
+                if (e) e.stopPropagation();
+            };
+            claimBtn.textContent = `🎁 ${data.claimable}`;
+            claimBtn.removeAttribute("title");
+            claimBtn.style.display = "inline-flex";
+        } else if (claimBtn) {
+            claimBtn.style.display = "none";
+        }
+
+        // Pending quests button (⏳ / ✅)
+        let uncompletedBtn = document.getElementById("satanet-topbar-uncompleted");
+        if (!uncompletedBtn) {
+            uncompletedBtn = document.createElement("div");
+            uncompletedBtn.id = "satanet-topbar-uncompleted";
+            uncompletedBtn.className = "satanet-topbar-btn";
+            wrapper.appendChild(uncompletedBtn);
+        } else if (uncompletedBtn.parentElement !== wrapper) {
+            wrapper.appendChild(uncompletedBtn);
+        }
+
+        const handleUncompletedClick = (e) => {
+            if (e) {
+                e.preventDefault();
+                e.stopPropagation();
             }
-            claimBadge.onclick = onGiftClick;
-            claimBadge.textContent = `🎁${data.claimable}`;
-            claimBadge.title = `Заданий на получение награды: ${data.claimable} (Нажмите чтобы открыть окно сбора наград)`;
-            claimBadge.style.display = "flex";
-        } else if (claimBadge) {
-            claimBadge.style.display = "none";
+            this.navigateToQuestsRoute();
+        };
+
+        uncompletedBtn.onclick = handleUncompletedClick;
+        uncompletedBtn.onmouseup = handleUncompletedClick;
+        uncompletedBtn.onmousedown = (e) => {
+            if (e) e.stopPropagation();
+        };
+
+        if (data.uncompleted > 0) {
+            uncompletedBtn.textContent = `⏳ ${data.uncompleted}`;
+            uncompletedBtn.removeAttribute("title");
+            uncompletedBtn.className = "satanet-topbar-btn pending-btn";
+            uncompletedBtn.style.display = "inline-flex";
+        } else {
+            uncompletedBtn.textContent = `✅`;
+            uncompletedBtn.removeAttribute("title");
+            uncompletedBtn.className = "satanet-topbar-btn";
+            uncompletedBtn.style.display = "inline-flex";
         }
     }
 
@@ -1623,6 +1639,9 @@ module.exports = class SATANET_FARM {
 
         const wrapper = document.getElementById("satanet-quests-badge-wrapper");
         if (wrapper) wrapper.remove();
+
+        const topbarWrapper = document.getElementById("satanet-topbar-wrapper");
+        if (topbarWrapper) topbarWrapper.remove();
 
         const backdrop = document.getElementById("satanet-claim-modal-backdrop");
         if (backdrop) backdrop.remove();
